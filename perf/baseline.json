@@ -1,0 +1,30 @@
+{
+  "repo": "tuannx/patroni",
+  "commit": "788990acf31674a20bb8557108bb4547d376b714",
+  "date": "2026-11-21",
+  "environment": "Linux VM, Python 3.12.3, 4 vCPU shared, ~7.7GB RAM",
+  "warmup": 200,
+  "benches": {
+    "parse_int_unit_conversion": {
+      "ns_per_op": 10919.7,
+      "ops_per_sec": 91577.3,
+      "unit": "ns/op",
+      "iterations_per_repeat": 20000,
+      "repeat": 5
+    },
+    "compare_values_integer": {
+      "ns_per_op": 11092.6,
+      "ops_per_sec": 90150.1,
+      "unit": "ns/op",
+      "iterations_per_repeat": 20000,
+      "repeat": 5
+    },
+    "deep_compare_config_50keys": {
+      "ns_per_op": 265477.4,
+      "ops_per_sec": 3766.8,
+      "unit": "ns/op",
+      "iterations_per_repeat": 5000,
+      "repeat": 5
+    }
+  }
+}
