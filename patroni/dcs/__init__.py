@@ -352,6 +352,7 @@ class RemoteMember(Member):
 
     ALLOWED_KEYS: Tuple[str, ...] = (
         'primary_slot_name',
+        'application_name',
         'create_replica_methods',
         'restore_command',
         'archive_cleanup_command',
@@ -1972,9 +1973,8 @@ class AbstractDCS(ClusterSite, abc.ABC):
         ret = self._update_leader(cluster.leader)
         if ret and last_lsn:
             status: Dict[str, Any] = {self._OPTIME: last_lsn, 'slots': slots or None,
-                                      'retain_slots': self._build_retain_slots(cluster, slots)}
-            if self.site:
-                status['current_site'] = self.site
+                                      'retain_slots': self._build_retain_slots(cluster, slots),
+                                      'current_site': self.site}
             self.write_status(status)
 
         if ret and failsafe is not None:
