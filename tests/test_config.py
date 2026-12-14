@@ -30,6 +30,10 @@ class TestConfig(unittest.TestCase):
         self.assertTrue(self.config.set_dynamic_configuration({'standby_cluster': {}, 'postgresql': {
             'parameters': {'cluster_name': 1, 'hot_standby': 1, 'wal_keep_size': 1,
                            'track_commit_timestamp': 1, 'wal_level': 1, 'max_connections': '100'}}}))
+        # used to calculate TCP keepalive settings for connections to other members
+        self.assertTrue(self.config.set_dynamic_configuration({'ttl': 40, 'loop_wait': 5, 'retry_timeout': 7}))
+        self.assertEqual({k: self.config['postgresql'][k] for k in ('ttl', 'loop_wait', 'retry_timeout')},
+                         {'ttl': 40, 'loop_wait': 5, 'retry_timeout': 7})
 
     def test_reload_local_configuration(self):
         os.environ.update({
@@ -45,6 +49,7 @@ class TestConfig(unittest.TestCase):
             'PATRONI_LOG_FILE_NUM': '5',
             'PATRONI_LOG_MODE': '0123',
             'PATRONI_CITUS_DATABASE': 'citus',
+            'PATRONI_CITUS_DATABASES': '[citus]',
             'PATRONI_CITUS_GROUP': '0',
             'PATRONI_CITUS_HOST': '0',
             'PATRONI_RESTAPI_THREAD_POOL_SIZE': '5',
@@ -476,3 +481,10 @@ class TestConfig(unittest.TestCase):
             self.assertEqual(test_config.sync_cross_site_mode, SyncCrossSiteMode.ANY)
         self.assertEqual(logs.output, 2 * ["WARNING:patroni.global_config:"
                                            "Invalid value of synchronous_cross_site: 'invalid', defaulting to 'any'"])
+
+    def test_build_effective_configuration_invalid_citus(self):
+        for citus in ({'group': 0, 'databases': ['citus', 1]}, {'group': 0, 'databases': 'citus'}, {'group': 0},
+                      {'group': 0, 'databases': []}, {'group': 0, 'database': 'citus', 'databases': ['citus']}):
+            self.assertNotIn('citus', self.config._build_effective_configuration({}, {'citus': citus}))
+        for citus in ({'group': 0, 'databases': ['citus', 'foo']}, {'group': 0, 'database': 'citus'}):
+            self.assertEqual(self.config._build_effective_configuration({}, {'citus': citus})['citus'], citus)

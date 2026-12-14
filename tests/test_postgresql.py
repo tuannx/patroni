@@ -11,7 +11,8 @@ import unittest
 from copy import deepcopy
 from pathlib import Path
 from threading import current_thread, Thread
-from unittest.mock import call, MagicMock, Mock, mock_open, patch, PropertyMock
+from unittest import mock
+from unittest.mock import MagicMock, Mock, mock_open, patch, PropertyMock
 
 import psutil
 
@@ -160,8 +161,9 @@ class TestPostgresql(BaseTestPostgresql):
         replacement.wait.side_effect = lambda timeout: setattr(replacement.is_running, 'return_value', False)
         with patch('patroni.postgresql.logger.warning', side_effect=AssertionError('guard used the normal logger')):
             self.assertIsNone(self.p.shutdown_fence(5))
-        self.assertEqual(calls.mock_calls, [call.signal_stop('fast', pg_ctl)] * 3 + [call.wait(timeout=5),
-                         call.signal_stop('immediate', pg_ctl), call.wait(timeout=5), call.signal_kill(), call.wait()])
+        self.assertEqual(calls.mock_calls, [mock.call.signal_stop('fast', pg_ctl)] * 3 + [mock.call.wait(timeout=5),
+                         mock.call.signal_stop('immediate', pg_ctl), mock.call.wait(timeout=5),
+                         mock.call.signal_kill(), mock.call.wait()])
         replacement.signal_stop.assert_called_once_with('fast', pg_ctl)
         replacement.wait.assert_called_once_with(timeout=5)
         replacement.signal_kill.assert_not_called()
@@ -1687,26 +1689,36 @@ class TestPostgresql2(BaseTestPostgresql):
 
     def test_format_dsn(self):
         params = {'host': '1', 'port': 2, 'target_session_attrs': 'read-write', 'gssencmode': 'prefer',
-                  'channel_binding': 'prefer', 'sslpassword': 'pwd', 'sslcrldir': '/', 'sslnegotiation': 'postgres'}
+                  'channel_binding': 'prefer', 'sslpassword': 'pwd', 'sslcrldir': '/', 'sslnegotiation': 'postgres',
+                  'tcp_user_timeout': 30000}
         self.p._major_version = 90600
         self.assertEqual(self.p.config.format_dsn(params), 'host=1 port=2')
         self.p._major_version = 100000
         self.assertEqual(self.p.config.format_dsn(params), 'host=1 port=2 target_session_attrs=read-write')
         self.p._major_version = 120000
         self.assertEqual(self.p.config.format_dsn(params),
-                         'host=1 port=2 gssencmode=prefer target_session_attrs=read-write')
+                         'host=1 port=2 gssencmode=prefer target_session_attrs=read-write tcp_user_timeout=30000')
         self.p._major_version = 130000
         self.assertEqual(self.p.config.format_dsn(params),
                          'host=1 port=2 sslpassword=pwd gssencmode=prefer '
-                         'channel_binding=prefer target_session_attrs=read-write')
+                         'channel_binding=prefer target_session_attrs=read-write tcp_user_timeout=30000')
         self.p._major_version = 140000
         self.assertEqual(self.p.config.format_dsn(params),
                          'host=1 port=2 sslpassword=pwd sslcrldir=/ gssencmode=prefer '
-                         'channel_binding=prefer target_session_attrs=read-write')
+                         'channel_binding=prefer target_session_attrs=read-write tcp_user_timeout=30000')
         self.p._major_version = 170000
         self.assertEqual(self.p.config.format_dsn(params),
                          'host=1 port=2 sslpassword=pwd sslcrldir=/ gssencmode=prefer channel_binding=prefer '
-                         'target_session_attrs=read-write sslnegotiation=postgres')
+                         'target_session_attrs=read-write sslnegotiation=postgres tcp_user_timeout=30000')
+
+    def test_keepalive_params(self):
+        self.p.config._config.update(ttl=60, loop_wait=5, retry_timeout=10)
+        keepalives = 'keepalives_idle=15 keepalives_interval=15 keepalives_count=3'
+        self.p._major_version = 110000
+        self.assertEqual(self.p.config.format_dsn(self.p.config.keepalive_params), keepalives)
+        self.p._major_version = 120000
+        self.assertEqual(self.p.config.format_dsn(self.p.config.keepalive_params),
+                         keepalives + ' tcp_user_timeout=60000')
 
 
 class TestPostgresqlStateMetrics(unittest.TestCase):
